@@ -32,7 +32,8 @@ async def execute(args) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description='Run configured Python ingestion, preserving originals before publishing. Sources are not selected.')
+    parser = argparse.ArgumentParser(description='Collect the selected public job boards (see ingestion/sources.py), '
+                                                 'preserving originals before publishing Philippine postings.')
     parser.add_argument('--replay', type=Path, metavar='BATCH_DIRECTORY',
                         help='process a saved manifest and response files without fetching sources again')
     parser.add_argument('--landing-dir', type=Path, help='override the local raw-response landing directory')

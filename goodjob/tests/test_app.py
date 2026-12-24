@@ -128,7 +128,10 @@ def test_invalid_query_is_rejected(query):
         assert client.get('/api/v1/jobs?' + query).status_code == 422
 
 
-def test_unselected_sources_are_honest_and_htmx_readable():
+def test_unselected_sources_are_honest_and_htmx_readable(monkeypatch):
+    from ingestion import runner as runner_module
+
+    monkeypatch.setattr(runner_module, 'sources_configured', lambda: False)
     client, _ = setup_client()
     with client:
         result = client.post('/api/v1/scrape/trigger')

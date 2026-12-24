@@ -4,31 +4,31 @@ A personal data engineering project for collecting job listings, preserving sour
 
 ## Current implementation
 
-The working application lives in [`goodjob/`](goodjob/README.md). It contains a pure Python ingestion framework and a local FastAPI dashboard backed by Supabase PostgreSQL. Jinja2 renders HTML, HTMX refreshes filtered sections, and Chart.js draws the charts. **No ingestion source has been selected. The source registry is empty, and live collection and replay are disabled.**
+The working application lives in [`goodjob/`](goodjob/README.md). It contains a pure Python ingestion framework and a local FastAPI dashboard backed by Supabase PostgreSQL. Jinja2 renders HTML, HTMX refreshes filtered sections, and Chart.js draws the charts. **Collection reads ten public employer job boards (Greenhouse, Lever and Ashby) and keeps postings located in the Philippines.**
 
 ```mermaid
 flowchart LR
-    CLI[Python CLI] --> Gate[Empty source registry]
-    Trigger[Dashboard collection action] --> Gate
-    Gate --> Status[not_configured]
-    DB[Supabase sample or existing data] --> App[Local FastAPI dashboard]
+    Boards[10 public job boards] --> CLI[Python collector]
+    CLI --> Raw[Original responses saved locally]
+    Raw --> DB[Supabase]
+    DB --> App[Local FastAPI dashboard]
 ```
 
-The CLI and dashboard collection action report `not_configured` before making any ingestion HTTP request or database write, even when a write credential exists. Selecting and implementing a source adapter is a separate future decision. Illustrative seed rows remain available to demonstrate the dashboard and are not verified vacancies or a selected data source.
+Each run saves the original responses locally before processing them, so a saved batch can be replayed without contacting the boards. Publishing to Supabase needs a server-only secret key. Illustrative seed rows remain available to demonstrate the dashboard and are not verified vacancies.
 
-The framework includes original-byte preservation, metadata/checksums, retries, normalization helpers, replay, batched publication, and run reporting. These mechanisms are tested using isolated fixtures; they do not imply that a live source is available. The dashboard can read sample or existing records independently. Databricks lakehouse processing and atomic Gold publication are not implemented.
+The boards are a small sample of employers, not the Philippine labor market. Databricks lakehouse processing and atomic Gold publication are not implemented.
 
 ## Target architecture
 
-The [architecture document](docs/architecture.MD) starts with source selection and an explicitly implemented adapter. After that gate, the planned path is Python collection, verified upload to a Databricks managed volume, Bronze loading, Silver standardization, Gold modeling, and a validated Supabase snapshot. The future dashboard publication will remain separate from Databricks compute availability.
+The [architecture document](docs/architecture.MD) describes the current path and the planned one: verified upload to a Databricks managed volume, Bronze loading, Silver standardization, Gold modeling, and a validated Supabase snapshot. The future dashboard publication will remain separate from Databricks compute availability.
 
 ![Current Python ingestion and planned lakehouse architecture](docs/architecture.png)
 
 - [Bronze ingestion plan](docs/BRONZE_INGESTION_PLAN.md): prove original-response upload and replay into Databricks.
 - [Python with GitHub Actions](docs/PYTHON_GITHUB_ACTIONS_INGESTION.md): a proposed execution environment, with billing and source-access gates before scheduling.
-- [Startup guide](docs/STARTUP.md): run the dashboard and inspect the source-disabled Python CLI.
+- [Startup guide](docs/STARTUP.md): run the dashboard and the Python collector.
 
-Databricks upload, Bronze/Silver/Gold processing, cloud execution, and automated schedules remain planned until implemented and verified. Source selection for Philippine market coverage remains open.
+Databricks upload, Bronze/Silver/Gold processing, cloud execution, and automated schedules remain planned until implemented and verified.
 
 ## Repository structure
 
@@ -36,7 +36,7 @@ Databricks upload, Bronze/Silver/Gold processing, cloud execution, and automated
 Jobless/
 ├── goodjob/
 │   ├── app/                  # FastAPI routes, services, schemas, templates, charts
-│   ├── ingestion/            # Source-disabled Python ingestion framework and CLI
+│   ├── ingestion/            # Python collector: source adapters, archive, replay, CLI
 │   ├── supabase/migrations/  # Current dashboard database schema and analytics SQL
 │   ├── tests/                # Offline unit checks and explicit live checks
 │   ├── requirements.txt
@@ -63,7 +63,7 @@ cd goodjob
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Open <http://127.0.0.1:8000/>. The [startup guide](docs/STARTUP.md) covers creating the Python environment and configuring credentials. A read key is sufficient for the dashboard. A write key alone cannot enable ingestion: no sources are selected or implemented. The Python framework uses the existing dependencies and needs no separate automation service.
+Open <http://127.0.0.1:8000/>. The [startup guide](docs/STARTUP.md) covers creating the Python environment and configuring credentials. A read key is sufficient for the dashboard; collection also needs the server-only secret key. No separate automation service is needed.
 
 ## Zero recurring cost
 
