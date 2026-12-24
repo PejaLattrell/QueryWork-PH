@@ -1,22 +1,56 @@
 {% extends 'base.html' %}
+{% set control = 'w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary' %}
+{% block status %}
+{% include 'partials/data_status.html' %}
+<span id="filter-loading" class="htmx-indicator hidden sm:inline text-label-md text-on-surface-variant">Refreshing…</span>
+{% endblock %}
 {% block content %}
-<section class="flex flex-wrap items-center justify-between gap-5 mb-7">
-  <div><p class="eyebrow text-emerald-400 mb-2">The technology talent landscape</p><h1 class="text-2xl md:text-[29px] font-semibold tracking-tight">Job market intelligence</h1><p class="muted text-xs mt-2">Understand what’s in demand. Make your next move with confidence.</p></div>
-  <div class="flex flex-col items-end gap-2">
-    <button type="button" hx-post="/api/v1/scrape/trigger" hx-target="#scrape-feedback" hx-disabled-elt="this" hx-swap="innerHTML" class="rounded-lg bg-emerald-400 hover:bg-emerald-300 transition-colors text-slate-950 font-semibold text-xs px-4 py-2.5 flex items-center gap-2"><span class="idle-icon" aria-hidden="true">↻</span><span class="htmx-indicator animate-spin" aria-hidden="true">◌</span>Run Scraper Now</button>
-    {% if token_required %}<label class="text-[10px] muted">Scraper access token <input id="scrape-token" type="password" autocomplete="off" class="field mt-1" aria-label="Scraper access token"></label>{% endif %}
+<section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  <div class="flex flex-col gap-1">
+    <h1 class="text-headline-lg-mobile lg:text-headline-lg text-balance">Philippine job market</h1>
+    <p class="text-on-surface-variant text-pretty">Openings, pay and skill demand collected from public company job boards.</p>
+  </div>
+  <div class="shrink-0 flex flex-col sm:items-end gap-2">
+    <button id="collect-btn" type="button" data-state="{{ collection.status }}" {% if collection.status in ['running', 'not_configured'] %}disabled{% endif %} hx-post="/api/v1/scrape/trigger" hx-target="#scrape-feedback" hx-disabled-elt="this" hx-swap="innerHTML" class="btn px-4 py-2 text-label-lg"><span class="icon text-primary" aria-hidden="true">sync</span><span data-label>{{ 'Collecting…' if collection.status == 'running' else 'Collect new jobs' }}</span></button>
+    {% if token_required %}<label class="text-label-md text-on-surface-variant">Access token<input id="scrape-token" type="password" autocomplete="off" class="{{ control }} mt-1"></label>{% endif %}
   </div>
 </section>
-<div id="scrape-feedback" role="status" aria-live="polite" hx-get="/api/v1/scrape/status" hx-trigger="load, every 5s" hx-swap="innerHTML" class="text-xs text-emerald-300 mb-3">Checking collection status...</div>
-<div id="request-error" role="alert" class="hidden text-xs text-amber-200 border border-amber-500/30 bg-amber-400/5 rounded-lg p-3 mb-4"></div>
-<form id="filters" class="panel p-4 mb-6 grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-[110px_1.2fr_130px_1fr_1.5fr] gap-3"
-  hx-get="/partials/dashboard" hx-target="#dashboard-content" hx-swap="innerHTML" hx-trigger="change, input changed delay:450ms from:input, every 60s" hx-sync="this:replace" hx-indicator="#filter-loading">
-  <label class="eyebrow">Time range<select name="days" class="field mt-2">{% for days in [7,14,30,90] %}<option value="{{ days }}" {% if filters.days == days %}selected{% endif %}>Last {{ days }} days</option>{% endfor %}</select></label>
-  <label class="eyebrow">Role category<select name="role" class="field mt-2"><option value="">All roles</option>{% for role in roles %}<option {% if filters.role == role %}selected{% endif %}>{{ role }}</option>{% endfor %}</select></label>
-  <label class="eyebrow">Arrangement<select name="work_arrangement" class="field mt-2"><option value="">All arrangements</option>{% for value in ['Remote','Hybrid','On-site','Unspecified'] %}<option {% if filters.work_arrangement == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
-  <label class="eyebrow">Skill tag<input name="skill" class="field mt-2" placeholder="e.g. python" value="{{ filters.skill or '' }}" autocomplete="off"></label>
-  <label class="eyebrow col-span-2 md:col-span-1">Search openings<input name="search" class="field mt-2" placeholder="Search title or company…" value="{{ filters.search or '' }}" autocomplete="off"></label>
-</form>
-<div class="h-4 -mt-4 mb-2"><span id="filter-loading" class="htmx-indicator text-[10px] text-emerald-300">Refreshing market data…</span></div>
-<div id="dashboard-content" aria-live="polite">{% include 'partials/dashboard_content.html' %}</div>
+
+<div id="collection-notice" data-state="{{ collection.status }}" class="flex items-start gap-2.5 rounded-md border px-4 py-3 border-outline-variant bg-surface-container-low text-on-surface-variant data-[state=failed]:border-warning data-[state=failed]:bg-warning-container/40 data-[state=failed]:text-on-warning-container data-[state=error]:border-warning data-[state=error]:bg-warning-container/40 data-[state=error]:text-on-warning-container">
+  <span class="icon mt-0.5" aria-hidden="true">info</span>
+  <div id="scrape-feedback" role="status" aria-live="polite" hx-get="/api/v1/scrape/status" hx-trigger="every 5s" hx-swap="innerHTML"><span data-state="{{ collection.status }}">{{ collection.message }}</span></div>
+</div>
+<div id="request-error" role="alert" class="hidden rounded-md border border-warning bg-warning-container/40 px-4 py-3 text-on-warning-container"></div>
+
+<section aria-label="Filters" class="rounded-lg border border-outline-variant bg-surface-container-low p-4">
+  <div class="flex md:hidden items-center justify-between gap-3">
+    <button id="filters-open" type="button" aria-controls="filters" aria-expanded="false" class="btn px-3.5 py-2 text-label-lg"><span class="icon text-primary" aria-hidden="true">tune</span>Filters</button>
+    <span id="filters-summary" class="text-label-md text-on-surface-variant text-right">Last {{ filters.days }} days · {{ filters.role or 'All roles' }}</span>
+  </div>
+  <div id="filters-backdrop" class="hidden md:hidden fixed inset-0 z-40 bg-on-surface/40"></div>
+  <form id="filters" aria-label="Filter openings" class="md:grid md:grid-cols-3 xl:grid-cols-[1fr_1.15fr_1.15fr_1fr_1.4fr_auto] gap-3 items-end"
+    hx-get="/partials/dashboard" hx-target="#dashboard-content" hx-swap="innerHTML" hx-trigger="change, input changed delay:450ms from:input, every 60s" hx-sync="this:replace" hx-indicator="#filter-loading">
+    <div class="flex md:hidden items-center justify-between border-b border-outline-variant pb-3">
+      <h2 class="text-headline-sm">Filter openings</h2>
+      <button type="button" data-close-filters aria-label="Close filters" class="btn p-1.5"><span class="icon" aria-hidden="true">close</span></button>
+    </div>
+    <label class="flex flex-col gap-1.5 text-label-md text-on-surface-variant">Time range
+      <select name="days" class="{{ control }}">{% for days in ([7, 14, 30, 90] + ([filters.days] if filters.days not in [7, 14, 30, 90] else []))|sort %}<option value="{{ days }}" {% if filters.days == days %}selected{% endif %}>Last {{ days }} days</option>{% endfor %}</select></label>
+    <label class="flex flex-col gap-1.5 text-label-md text-on-surface-variant">Role
+      <select name="role" class="{{ control }}"><option value="">All roles</option>{% for role in roles %}<option {% if filters.role == role %}selected{% endif %}>{{ role }}</option>{% endfor %}</select></label>
+    <label class="flex flex-col gap-1.5 text-label-md text-on-surface-variant">Arrangement
+      <select name="work_arrangement" class="{{ control }}"><option value="">All arrangements</option>{% for value in ['Remote', 'Hybrid', 'On-site', 'Unspecified'] %}<option {% if filters.work_arrangement == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+    <label class="flex flex-col gap-1.5 text-label-md text-on-surface-variant">Skill
+      <input name="skill" list="skill-options" class="{{ control }}" placeholder="e.g. python" value="{{ filters.skill or '' }}" autocomplete="off"></label>
+    <datalist id="skill-options">{% for row in trends.top_skills %}<option value="{{ row.skill }}"></option>{% endfor %}</datalist>
+    <label class="flex flex-col gap-1.5 text-label-md text-on-surface-variant">Search
+      <span class="relative flex items-center"><span class="icon pointer-events-none absolute left-3" aria-hidden="true">search</span><input name="search" type="search" class="{{ control }} pl-9" placeholder="Title or company" value="{{ filters.search or '' }}" autocomplete="off"></span></label>
+    <div class="flex gap-3">
+      <a href="/" class="btn flex-1 px-3 py-2 text-label-lg">Clear filters</a>
+      <button type="button" data-close-filters class="md:hidden flex-1 rounded bg-primary-container px-3 py-2 text-label-lg text-on-primary focus-ring">Show results</button>
+    </div>
+  </form>
+</section>
+
+<div id="dashboard-content">{% include 'partials/dashboard_content.html' %}</div>
 {% endblock %}

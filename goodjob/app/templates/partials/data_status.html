@@ -1,0 +1,5 @@
+<div id="data-status" {% if oob %}hx-swap-oob="true"{% endif %} class="flex flex-wrap items-center gap-3">
+  {% if summary.seed_job_count %}<span class="inline-flex items-center gap-1.5 rounded-sm bg-warning-container px-2.5 py-1 text-label-md text-on-warning-container"><span class="h-2 w-2 rounded-full bg-warning" aria-hidden="true"></span>Includes {{ summary.seed_job_count }} sample {{ 'posting' if summary.seed_job_count == 1 else 'postings' }}, not real vacancies</span>
+  {% else %}<span class="inline-flex items-center gap-1.5 rounded-sm bg-secondary-container px-2.5 py-1 text-label-md text-on-secondary-container"><span class="h-2 w-2 rounded-full bg-primary" aria-hidden="true"></span>Database connected</span>{% endif %}
+  <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">Last collected: {{ summary.last_scrape_at|pht_time }}</span>
+</div>

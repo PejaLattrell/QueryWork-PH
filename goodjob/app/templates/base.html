@@ -1,40 +1,75 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="GoodJob — a clearer view of the technology job market. Explore hiring momentum, skill demand, and salary benchmarks.">
-  <meta name="theme-color" content="#0b1120">
-  <title>GoodJob · Market intelligence</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2334d399'/%3E%3Cpath d='m17 33 10 10 21-24' fill='none' stroke='%230b1120' stroke-width='7'/%3E%3C/svg%3E">
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <meta name="description" content="QueryWork PH: openings, pay and skill demand from public job boards of employers hiring in the Philippines.">
+  <meta name="theme-color" content="#F4F6F9">
+  <title>{% block title %}QueryWork PH · Job market overview{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23006948'/%3E%3Cpath d='M14 44l12-14 9 8 15-20' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script src="https://cdn.tailwindcss.com/3.4.17?plugins=forms"></script>
+  <script src="{{ url_for('static', path='/js/theme.js') }}?v=2.0.1"></script>
   <script defer src="https://unpkg.com/htmx.org@2.0.8/dist/htmx.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-  <script defer src="{{ url_for('static', path='/js/charts.js') }}?v=1.0.1"></script>
+  <script defer src="{{ url_for('static', path='/js/charts.js') }}?v=2.0.1"></script>
+  <script defer src="{{ url_for('static', path='/js/dashboard.js') }}?v=2.0.1"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Code+Pro:wght@400;500&display=swap">
+  {# Only the listed icons are downloaded. Add a name here (alphabetical) before using a new one. #}
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@300&icon_names=check_circle,close,cloud_off,code,dashboard,error,info,open_in_new,payments,public,query_stats,search,search_off,sync,terminal,tune,warning,work&display=block">
+  <style type="text/tailwindcss">
+    @layer components{
+      .focus-ring{@apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-low}
+      .btn{@apply inline-flex items-center justify-center gap-2 rounded border border-outline-variant bg-surface-container text-on-surface transition-colors hover:bg-surface-container-high hover:border-outline disabled:pointer-events-none disabled:opacity-50 focus-ring}
+      .tag{@apply inline-flex items-center rounded-sm border border-outline-variant bg-surface-container-high px-2 py-0.5 text-label-md text-on-surface}
+    }
+  </style>
   <style>
-    :root{color-scheme:dark;--surface:#111a2b;--border:#243047}html{scroll-behavior:smooth}body{background:#0b1120;color:#dce5f2;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;font-size:14px} .panel{background:var(--surface);border:1px solid var(--border);border-radius:14px}.muted{color:#8b9bb3}.eyebrow{font-size:10px;letter-spacing:.16em;font-weight:600;text-transform:uppercase;color:#8091ab}.field{width:100%;background:#0d1525;border:1px solid #2a3750;border-radius:7px;padding:9px 11px;font-size:12px;color:#dce5f2;outline:none}.field:focus{border-color:#34d399;box-shadow:0 0 0 2px #34d39920}.tag{font-size:10px;background:#1b283e;border:1px solid #2a3851;border-radius:4px;padding:3px 6px;color:#a8bad6;display:inline-block}.htmx-indicator{display:none}.htmx-request .htmx-indicator,.htmx-request.htmx-indicator{display:inline-block}.htmx-request .idle-icon{display:none}button:disabled{cursor:not-allowed;opacity:.4}a:focus-visible,button:focus-visible{outline:2px solid #34d399;outline-offset:4px}.chart-wrap{position:relative;height:280px}.navlink{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:7px;color:#8c9db8;font-size:12px}.navlink:hover{background:#162238;color:#dce5f2}.navlink.active{background:#34d39912;color:#6ee7b7;border:1px solid #34d39920} .scrollbar::-webkit-scrollbar{height:6px}.scrollbar::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important}}
+    :root{color-scheme:light}
+    html{scroll-behavior:smooth}
+    [id]{scroll-margin-top:24px}
+    .icon{font-family:'Material Symbols Outlined';font-weight:300;display:inline-block;width:1em;height:1em;line-height:1;overflow:hidden;white-space:nowrap;flex-shrink:0;font-size:18px;vertical-align:middle;-webkit-font-smoothing:antialiased}
+    .htmx-indicator{visibility:hidden}
+    .htmx-request .htmx-indicator,.htmx-request.htmx-indicator{visibility:visible}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    [data-state=running] .icon{animation:spin 1s linear infinite}
+    #dashboard-content{transition:opacity .15s}
+    #dashboard-content[aria-busy=true]{opacity:.55;transition-delay:.15s}
+    #collection-notice[data-state=idle]{display:none}
+    /* Below 768px the filter form becomes a bottom sheet. */
+    @media(max-width:767px){
+      #filters{display:none}
+      #filters[data-open]{display:flex;flex-direction:column;align-items:stretch;position:fixed;inset:auto 0 0 0;z-index:50;max-height:85vh;overflow-y:auto;padding:20px;background:#F1F4F8;border-top:1px solid #CBD5E1;border-radius:12px 12px 0 0}
+    }
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
   </style>
 </head>
-<body>
-  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 bg-emerald-400 text-slate-950 p-3">Skip to dashboard</a>
-  <aside class="hidden xl:flex fixed inset-y-0 left-0 w-52 border-r border-slate-800 bg-[#0d1525] flex-col px-5 py-7">
-    <a href="/" class="flex items-center gap-2.5 text-xl font-bold tracking-tight"><span class="grid place-items-center w-8 h-8 bg-emerald-400 rounded-lg text-slate-950 text-xl">✓</span>GoodJob<span class="text-emerald-400">.</span></a>
-    <p class="eyebrow mt-11 mb-4 pl-3">Workspace</p>
-    <nav aria-label="Main navigation" class="space-y-2">
-      <a class="navlink active" href="#main"><span aria-hidden="true">▦</span> Market overview</a>
-      <a class="navlink" href="#skills"><span aria-hidden="true">⌘</span> Skill intelligence</a>
-      <a class="navlink" href="#job-explorer"><span aria-hidden="true">▤</span> Job explorer</a>
-      <a class="navlink" href="/docs" target="_blank" rel="noopener"><span aria-hidden="true">↗</span> API reference</a>
-    </nav>
-    <div class="mt-auto panel p-3.5"><div class="flex items-center gap-2 text-xs font-medium"><span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>Your market, in focus</div><p class="muted text-[11px] mt-2 leading-relaxed">Public job feeds. One clearer picture of where tech is heading.</p></div>
-    <div class="mt-5 text-[10px] muted flex justify-between"><span>GOODJOB INTELLIGENCE</span><span>v1.0</span></div>
-  </aside>
-  <div class="xl:ml-52">
-    <header class="border-b border-slate-800/90 px-5 md:px-9 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3"><span class="xl:hidden font-bold text-lg text-emerald-300">GoodJob.</span><span class="hidden sm:inline text-xs muted">Workspace <span class="mx-3 text-slate-600">/</span> <span class="text-slate-200">Market overview</span></span></div>
-      <div class="flex items-center gap-2 text-[11px] muted"><span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Supabase connected <span class="mx-3 text-slate-700">|</span><span>UTC data</span></div>
-    </header>
-    <main id="main" class="max-w-[1720px] mx-auto p-5 md:p-9">{% block content %}{% endblock %}</main>
-    <footer class="px-5 md:px-9 py-6 border-t border-slate-800 text-[11px] muted flex flex-wrap gap-3 justify-between"><span>GoodJob · Follow the signals. Find your next move.</span><span>Data sources not selected</span></footer>
+<body class="bg-surface text-on-surface font-sans text-body-md antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+  <a href="#overview" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded focus:bg-primary focus:text-on-primary focus:px-4 focus:py-3">Skip to dashboard</a>
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <aside class="w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-outline-variant bg-surface-container-lowest flex flex-col lg:sticky lg:top-0 lg:h-screen">
+      <div class="px-4 py-3.5 lg:px-5 lg:py-5 border-b border-outline-variant">
+        <a href="/" class="inline-flex items-center gap-2.5 rounded-sm focus-ring">
+          <span class="flex h-7 w-7 items-center justify-center rounded-sm bg-secondary-container text-primary"><span class="icon" aria-hidden="true">query_stats</span></span>
+          <span class="text-headline-sm tracking-tight">QueryWork PH</span>
+        </a>
+      </div>
+      <nav aria-label="Main navigation" class="px-3 py-2 lg:py-4 flex lg:flex-col gap-1 overflow-x-auto">
+        {% for target, icon, label in [('overview', 'dashboard', 'Overview'), ('skills', 'code', 'Skills'), ('jobs', 'work', 'Jobs')] %}
+        <a href="#{{ target }}" {% if loop.first %}aria-current="location"{% endif %} class="navlink flex items-center gap-2.5 rounded px-3 py-2 text-label-lg whitespace-nowrap text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface aria-[current]:bg-surface-container aria-[current]:text-primary transition-colors focus-ring"><span class="icon" aria-hidden="true">{{ icon }}</span>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      <div class="hidden lg:block mt-auto px-5 py-4 border-t border-outline-variant text-label-md text-on-surface-variant">
+        <p>{{ board_count }} public job boards</p>
+        <a href="/docs" target="_blank" rel="noopener" class="mt-1.5 inline-flex items-center gap-1 rounded-sm hover:text-primary hover:underline focus-ring">API reference <span class="icon" style="font-size:14px" aria-hidden="true">open_in_new</span></a>
+      </div>
+    </aside>
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="border-b border-outline-variant bg-surface-container-lowest px-4 sm:px-6 lg:px-8 py-3">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 min-h-6">{% block status %}{% endblock %}</div>
+      </header>
+      <main id="overview" class="flex-1 px-4 sm:px-6 lg:px-8 py-6"><div class="max-w-6xl mx-auto flex flex-col gap-6">{% block content %}{% endblock %}</div></main>
+      <footer class="border-t border-outline-variant px-4 sm:px-6 lg:px-8 py-5"><p class="max-w-6xl mx-auto text-label-md text-on-surface-variant text-pretty">These boards are a sample of employers, not the whole Philippine labor market. Pay figures use disclosed salaries only, as annualized midpoints in USD.</p></footer>
+    </div>
   </div>
 </body>
 </html>

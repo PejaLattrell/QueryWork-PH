@@ -1,14 +1,47 @@
-<section id="job-explorer" class="panel overflow-hidden" aria-label="Job explorer">
-  <div class="p-5 flex justify-between items-center gap-3"><div><h2 class="font-medium text-sm">Explore the opportunities</h2><p class="muted text-[11px] mt-1">The latest openings behind the numbers</p></div><span class="tag">{{ jobs.total }} openings</span></div>
-  <div class="overflow-x-auto scrollbar"><table class="w-full text-left min-w-[880px]"><thead class="border-y border-slate-700/60 bg-slate-950/20"><tr class="eyebrow"><th class="py-3 px-5 font-medium">Role &amp; company</th><th class="p-3 font-medium">Workplace</th><th class="p-3 font-medium">Annual pay</th><th class="p-3 font-medium">Skill stack</th><th class="p-3 font-medium">Posted</th><th class="p-3 pr-5 font-medium text-right">Link</th></tr></thead>
-  <tbody>{% for job in jobs.items %}<tr class="border-b border-slate-800/80 hover:bg-slate-700/10 transition-colors"><td class="p-4 pl-5"><div class="flex items-start gap-3"><span class="shrink-0 w-8 h-8 rounded-lg bg-indigo-400/10 border border-indigo-400/10 grid place-items-center text-indigo-300 text-xs font-bold" aria-hidden="true">{{ job.company_name[:2]|upper }}</span><div><div class="font-medium text-xs text-slate-100">{{ job.title }}</div><div class="text-[11px] muted mt-1">{{ job.company_name }} <span class="text-slate-600">·</span> {{ job.location_raw or 'Location unspecified' }}</div><div class="text-[9px] text-indigo-300 mt-1.5">{{ job.normalized_role }} <span class="text-slate-600">/</span> {{ job.seniority_level or 'Unspecified' }}</div></div></div></td>
-  <td class="p-3"><span class="text-[10px] rounded-full px-2 py-1 {{ 'text-emerald-300 bg-emerald-400/10' if job.work_arrangement == 'Remote' else 'text-indigo-300 bg-indigo-400/10' if job.work_arrangement == 'Hybrid' else 'text-slate-300 bg-slate-400/10' }}">{{ job.work_arrangement }}</span></td>
-  <td class="p-3 text-xs whitespace-nowrap">{{ job.salary_annual_usd|money }}{% if job.salary_annual_usd %}<span class="muted text-[10px]"> / yr</span>{% endif %}</td>
-  <td class="p-3 max-w-[240px]"><div class="flex gap-1 flex-wrap">{% for skill in job.skills[:4] %}<span class="tag">{{ skill }}</span>{% endfor %}{% if job.skills|length > 4 %}<span class="tag" title="{{ job.skills[4:]|join(', ') }}">+{{ job.skills|length - 4 }}</span>{% endif %}</div></td>
-  <td class="p-3 text-[11px] muted whitespace-nowrap"><time datetime="{{ job.posted_at.isoformat() }}" title="{{ job.posted_at.isoformat() }}">{{ job.posted_at|ago }}</time><div class="text-[9px] mt-1">{{ job.source }}</div></td>
-  <td class="p-3 pr-5 text-right whitespace-nowrap">{% if job.source == 'seed' %}<span class="text-[10px] text-amber-300/80" title="Illustrative seed posting; not a verified vacancy">Sample</span>{% else %}<a href="{{ job.job_url }}" target="_blank" rel="noopener noreferrer" class="text-emerald-300 text-[11px] hover:underline" aria-label="Apply for {{ job.title }} at {{ job.company_name }}">Apply ↗</a>{% endif %}</td></tr>
-  {% else %}<tr><td colspan="6" class="text-center p-14"><p class="text-slate-200 font-medium">No openings in this view</p><p class="text-xs muted mt-2">Try a broader time range, another skill, or clear your filters.</p></td></tr>{% endfor %}</tbody></table></div>
-  <div class="p-4 px-5 flex items-center justify-between gap-4 text-[11px] muted"><span>Page {{ jobs.page }} of {{ jobs.pages }} <span class="mx-2 text-slate-700">·</span> {{ jobs.total }} results</span><div class="flex gap-2">
-  <button {% if jobs.page <= 1 %}disabled{% endif %} hx-get="{{ page_url(filters, jobs.page-1) }}" hx-target="#job-explorer" hx-swap="outerHTML" hx-sync="#filters:replace" class="border border-slate-700 rounded-md px-3 py-1.5 hover:bg-slate-700/30">← Previous</button>
-  <button {% if jobs.page >= jobs.pages %}disabled{% endif %} hx-get="{{ page_url(filters, jobs.page+1) }}" hx-target="#job-explorer" hx-swap="outerHTML" hx-sync="#filters:replace" class="border border-slate-700 rounded-md px-3 py-1.5 hover:bg-slate-700/30">Next →</button></div></div>
-</section>
+{% macro skills(job) %}{% for skill in job.skills[:4] %}<span class="tag">{{ skill }}</span>{% else %}<span class="text-on-surface-variant">No skill tags</span>{% endfor %}{% if job.skills|length > 4 %}<span class="tag" title="{{ job.skills[4:]|join(', ') }}">+{{ job.skills|length - 4 }}</span>{% endif %}{% endmacro %}
+{% macro sample(job) %}{% if job.source == 'seed' %}<span class="shrink-0 rounded-sm bg-warning-container px-2 py-0.5 text-label-md text-on-warning-container" title="Illustrative posting, not a real vacancy">Sample</span>{% endif %}{% endmacro %}
+{% macro action(job) %}{% if job.source == 'seed' %}<span class="text-label-md text-on-surface-variant">No link</span>{% else %}<a href="{{ job.job_url }}" target="_blank" rel="noopener noreferrer" aria-label="Apply for {{ job.title }} at {{ job.company_name }}" class="inline-flex items-center gap-1 rounded-sm text-label-lg text-primary hover:underline focus-ring">Apply<span class="icon" style="font-size:16px" aria-hidden="true">open_in_new</span></a>{% endif %}{% endmacro %}
+{% macro posted(job) %}<time datetime="{{ job.posted_at.isoformat() }}" title="{{ job.posted_at|ago }}">{{ job.posted_at|pht_date }}</time>{% endmacro %}
+{% macro page_button(number, label, id, current=false, disabled=false) %}<button type="button" id="{{ id }}" {% if disabled %}disabled{% endif %} {% if current %}aria-current="page"{% endif %} hx-get="{{ page_url(filters, number) }}" hx-target="#job-explorer" hx-swap="outerHTML show:#jobs:top" hx-sync="#filters:replace" class="btn px-3 py-1.5 text-label-md tabular-nums aria-[current]:border-primary aria-[current]:bg-secondary-container aria-[current]:text-on-secondary-container">{{ label }}</button>{% endmacro %}
+<div id="job-explorer" class="flex flex-col gap-3">
+  {% if jobs.items %}
+  <div class="hidden md:block overflow-x-auto rounded-lg border border-outline-variant bg-surface-container-low">
+    <table class="w-full min-w-[960px] text-left">
+      <thead class="border-b border-outline-variant bg-surface-container text-label-md text-on-surface-variant"><tr>
+        {% for heading in ['Role & company', 'Category', 'Arrangement', 'Annual pay (USD)', 'Skills', 'Posted'] %}<th scope="col" class="px-4 py-3 font-medium whitespace-nowrap">{{ heading }}</th>{% endfor %}<th scope="col" class="px-4 py-3 font-medium text-right">Link</th>
+      </tr></thead>
+      <tbody class="divide-y divide-outline-variant">
+      {% for job in jobs.items %}
+        <tr class="align-top hover:bg-surface-container transition-colors">
+          <td class="px-4 py-3.5 w-[28%]"><div class="flex items-start gap-2"><span class="text-title-md break-words min-w-0">{{ job.title }}</span>{{ sample(job) }}</div><p class="mt-0.5 text-on-surface-variant">{{ job.company_name }} · {{ job.location_raw or 'Location not given' }}</p></td>
+          <td class="px-4 py-3.5"><span class="block whitespace-nowrap">{{ job.normalized_role }}</span><span class="text-label-md text-on-surface-variant">{{ job.seniority_level or 'Unspecified' }}</span></td>
+          <td class="px-4 py-3.5">{% if job.work_arrangement == 'Remote' %}<span class="inline-flex items-center gap-1.5 rounded-sm bg-secondary-container px-2 py-0.5 text-label-md text-on-secondary-container"><span class="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true"></span>Remote</span>{% else %}<span class="{{ 'text-on-surface-variant' if job.work_arrangement == 'Unspecified' }}">{{ job.work_arrangement }}</span>{% endif %}</td>
+          <td class="px-4 py-3.5 tabular-nums whitespace-nowrap {{ 'text-on-surface-variant' if job.salary_annual_usd is none }}">{{ job.salary_annual_usd|money }}</td>
+          <td class="px-4 py-3.5 w-[21%]"><div class="flex flex-wrap gap-1.5">{{ skills(job) }}</div></td>
+          <td class="px-4 py-3.5 whitespace-nowrap"><span class="block font-mono text-mono-sm leading-[21px]">{{ posted(job) }}</span><span class="text-label-md text-on-surface-variant">{{ job.source|source_name }}</span></td>
+          <td class="px-4 py-3.5 text-right whitespace-nowrap">{{ action(job) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <ul class="md:hidden flex flex-col gap-3">
+    {% for job in jobs.items %}
+    <li class="rounded-lg border border-outline-variant bg-surface-container-low p-4 flex flex-col gap-3">
+      <div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="text-title-md break-words">{{ job.title }}</h3><p class="mt-0.5 text-on-surface-variant">{{ job.company_name }} · {{ job.location_raw or 'Location not given' }}</p></div>{{ sample(job) }}</div>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 text-on-surface-variant"><span>{{ job.normalized_role }} · {{ job.seniority_level or 'Unspecified' }}</span><span>{{ job.work_arrangement if job.work_arrangement != 'Unspecified' else 'Arrangement not given' }}</span><span class="tabular-nums">{{ job.salary_annual_usd|money if job.salary_annual_usd is not none else 'Pay not disclosed' }}</span></div>
+      <div class="flex flex-wrap gap-1.5">{{ skills(job) }}</div>
+      <div class="flex items-center justify-between gap-3 border-t border-outline-variant pt-3"><span class="font-mono text-mono-sm text-on-surface-variant">{{ posted(job) }} · {{ job.source|source_name }}</span>{{ action(job) }}</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="rounded-lg border border-outline-variant bg-surface-container-low p-8 text-center text-on-surface-variant">No openings on this page.</p>{% endif %}
+  <nav aria-label="Job list pages" class="flex flex-wrap items-center justify-between gap-3 pt-1">
+    <p class="text-on-surface-variant tabular-nums">{% if jobs.items %}{% set first = (jobs.page - 1) * jobs.limit + 1 %}Showing {{ '{:,}'.format(first) }}–{{ '{:,}'.format(first + jobs.items|length - 1) }} of {{ '{:,}'.format(jobs.total) }}{% else %}{{ '{:,}'.format(jobs.total) }} openings{% endif %}</p>
+    {% if jobs.pages > 1 or jobs.page > 1 %}<div class="flex flex-wrap items-center gap-1.5">
+      {{ page_button([jobs.page - 1, jobs.pages]|min, 'Previous', 'page-prev', disabled=jobs.page <= 1) }}
+      {% for number in page_window(jobs.page, jobs.pages) %}{% if number %}{{ page_button(number, number, 'page-%d'|format(number), current=number == jobs.page) }}{% else %}<span class="px-1 text-on-surface-variant" aria-hidden="true">…</span>{% endif %}{% endfor %}
+      {{ page_button(jobs.page + 1, 'Next', 'page-next', disabled=jobs.page >= jobs.pages) }}
+    </div>{% endif %}
+  </nav>
+</div>

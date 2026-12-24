@@ -45,7 +45,8 @@ async def trigger(request: Request):
     result = await request.app.state.ingestion.trigger()
     code = 202 if result.status == 'accepted' else 503
     if request.headers.get('hx-request') == 'true':
-        return HTMLResponse(f'<span role="status">{escape(result.message)}</span>', status_code=code)
+        state = 'running' if result.status == 'accepted' else result.status
+        return HTMLResponse(f'<span data-state="{state}">{escape(result.message)}</span>', status_code=code)
     return JSONResponse(result.model_dump(mode='json'), status_code=code)
 
 
@@ -53,5 +54,5 @@ async def trigger(request: Request):
 async def ingestion_status(request: Request):
     result = request.app.state.ingestion.status()
     if request.headers.get('hx-request') == 'true':
-        return HTMLResponse(f'<span role="status">{escape(result.message)}</span>')
+        return HTMLResponse(f'<span data-state="{result.status}">{escape(result.message)}</span>')
     return result
