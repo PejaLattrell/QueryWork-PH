@@ -35,3 +35,6 @@ research/*-current.json
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Documentation
+docs/
