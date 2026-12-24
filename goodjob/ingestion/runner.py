@@ -15,10 +15,13 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import httpx
 
 from ingestion.normalize import normalize_job
+from ingestion.sources import Source, selected_sources
 
 
-# Sources remain unselected. Adding an adapter requires a separate explicit choice.
-SOURCES: dict[str, tuple[str, str]] = {}
+# A source is either a Source (URL plus adapter) or a legacy (url, list_key)
+# pair whose list already holds canonical records. See docs/SOURCE_SELECTION.md.
+SourceSpec = Source | tuple[str, str]
+SOURCES: dict[str, SourceSpec] = selected_sources()
 TRANSIENT_STATUSES = {408, 425, 429, 500, 502, 503, 504}
 
 
@@ -28,6 +31,20 @@ class SourcesNotConfigured(ValueError):
 
 def sources_configured() -> bool:
     return bool(SOURCES)
+
+
+def source_url(spec: SourceSpec) -> str:
+    return spec.url if isinstance(spec, Source) else spec[0]
+
+
+def extract_rows(spec: SourceSpec, document) -> tuple[list[dict], int]:
+    """Return canonical rows from a parsed response and how many were out of scope."""
+    if isinstance(spec, Source):
+        return spec.extract(document)
+    rows = document.get(spec[1]) if isinstance(document, dict) else None
+    if not isinstance(rows, list):
+        raise ValueError('expected a job list')
+    return rows, 0
 
 
 def utc_now() -> str:
@@ -40,7 +57,7 @@ def safe_url(url: str) -> str:
     if parsed.port:
         host += ':' + str(parsed.port)
     query = urlencode([(key, value) for key, value in parse_qsl(parsed.query)
-                       if key in {'category', 'limit', 'page'}])
+                       if key in {'category', 'limit', 'page', 'mode', 'content', 'includeCompensation'}])
     return urlunsplit((parsed.scheme, host, parsed.path, query, ''))
 
 
@@ -61,6 +78,7 @@ class RunResult:
     jobs_found: int = 0
     jobs_upserted: int = 0
     rejected: int = 0
+    out_of_scope: int = 0
     errors: list[str] = field(default_factory=list)
     batch_dir: str = ''
 
@@ -71,7 +89,7 @@ class RunResult:
 class IngestionRunner:
     def __init__(self, supabase_url: str, write_key: str, fx_rates: dict | None = None,
                  landing_dir: Path | str = '.local/ingestion', *, source_transport=None,
-                 database_transport=None, sleep=asyncio.sleep, sources: dict[str, tuple[str, str]] | None = None):
+                 database_transport=None, sleep=asyncio.sleep, sources: dict[str, SourceSpec] | None = None):
         if not write_key:
             raise ValueError('A server-side Supabase write key is required for ingestion.')
         self.fx_rates = fx_rates or {}
@@ -156,7 +174,7 @@ class IngestionRunner:
         for attempt in range(3):
             response = None
             try:
-                response = await self.source_client.get(self.sources[source][0])
+                response = await self.source_client.get(source_url(self.sources[source]))
                 metadata = self._save_response(batch, source, attempt, response)
                 if response.is_success:
                     return metadata, None
@@ -189,10 +207,8 @@ class IngestionRunner:
                 body = path.read_bytes()
                 if hashlib.sha256(body).hexdigest() != metadata['sha256']:
                     raise ValueError('checksum mismatch')
-                document = json.loads(body)
-                rows = document.get(self.sources[source][1]) if isinstance(document, dict) else None
-                if not isinstance(rows, list):
-                    raise ValueError('expected a job list')
+                rows, out_of_scope = extract_rows(self.sources[source], json.loads(body))
+                result.out_of_scope += out_of_scope
                 observed = datetime.fromisoformat(metadata['received_at'])
                 if observed.tzinfo is None:
                     raise ValueError('missing collection timezone')

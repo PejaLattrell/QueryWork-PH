@@ -255,18 +255,18 @@ def test_source_redirect_cannot_contact_an_unapproved_provider(tmp_path):
     asyncio.run(check())
 
 
-def test_default_source_registry_blocks_collection_and_replay_before_any_io(tmp_path):
+def test_empty_source_registry_blocks_collection_and_replay_before_any_io(tmp_path):
     requested = []
     landing = tmp_path / 'not-created'
     def unexpected_http(request):
         requested.append(request)
         raise AssertionError('An unconfigured runner must not make HTTP requests.')
     async def check():
-        runner = IngestionRunner('https://database.invalid', 'sb_secret_example', landing_dir=landing,
+        runner = IngestionRunner('https://database.invalid', 'sb_secret_example', landing_dir=landing, sources={},
                                  source_transport=httpx.MockTransport(unexpected_http),
                                  database_transport=httpx.MockTransport(unexpected_http))
         try:
-            assert not sources_configured() and not runner.sources_configured
+            assert not runner.sources_configured
             with pytest.raises(SourcesNotConfigured, match='No ingestion sources'):
                 await runner.run()
             with pytest.raises(SourcesNotConfigured, match='No ingestion sources'):
@@ -277,12 +277,18 @@ def test_default_source_registry_blocks_collection_and_replay_before_any_io(tmp_
     asyncio.run(check())
 
 
+def test_default_registry_has_the_selected_boards():
+    assert sources_configured()
+
+
 def test_cli_reports_unselected_sources_before_loading_credentials(monkeypatch, capsys):
     from app import config
+    from ingestion import __main__ as cli
     from ingestion.__main__ import execute
 
     def unexpected_settings():
         raise AssertionError('The no-source CLI path must not load credentials.')
     monkeypatch.setattr(config, 'get_settings', unexpected_settings)
+    monkeypatch.setattr(cli, 'sources_configured', lambda: False)
     assert asyncio.run(execute(SimpleNamespace(replay=None, landing_dir=None))) == 2
     assert 'no sources have been selected' in capsys.readouterr().err

@@ -1,14 +1,14 @@
 # GoodJob application
 
-A local technology job market dashboard with a pure Python ingestion framework. FastAPI serves JSON and Jinja2 HTML, HTMX refreshes filtered views, and Chart.js draws the charts. The framework has CLI and application entry points, but no sources have been selected or implemented: the empty source registry disables collection and replay.
+A local technology job market dashboard with a pure Python ingestion framework. FastAPI serves JSON and Jinja2 HTML, HTMX refreshes filtered views, and Chart.js draws the charts. The collector reads ten public employer job boards (Greenhouse, Lever and Ashby) listed in `ingestion/sources.py` and keeps postings located in the Philippines.
 
 ## Implementation and scope
 
 The current application lives in `goodjob/`. Its schema is `supabase/migrations/20261025000001_init_goodjob_schema.sql`. The root `database/schema.sql` belongs to an earlier prototype.
 
-The migration includes 20 synthetic illustrative seed postings. They are explicitly labeled, never show an Apply link, and contribute to matching charts until retired. These demonstration rows are not a selected job site or verified vacancies. Source selection and Philippine market coverage remain undecided.
+The migration includes 20 synthetic illustrative seed postings. They are explicitly labeled, never show an Apply link, and contribute to matching charts until retired. They are not verified vacancies. The selected boards are a sample of employers and do not represent the Philippine market.
 
-Python implements the framework mechanisms for raw preservation, retries, generic normalization, replay, batched Supabase writes, and run reporting. Isolated fixtures exercise those mechanisms without selecting a live provider. An authorized source and its adapter must be chosen and implemented before ingestion can run. Databricks upload, Bronze/Silver/Gold processing, and atomic Gold publication remain planned in the [architecture](../docs/architecture.MD).
+Python handles source adapters, raw preservation, retries, normalization, replay, batched Supabase writes, and run reporting. Databricks upload, Bronze/Silver/Gold processing, and atomic Gold publication remain planned in the [architecture](../docs/architecture.MD).
 
 ## Run locally
 
@@ -32,7 +32,7 @@ FastAPI and the CLI load `goodjob/.env`. Never commit real credentials.
 ```dotenv
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_KEY=your-publishable-or-anon-read-key
-# Optional for browsing; retained for future ingestion. Does not enable a source.
+# Server-only secret key (sb_secret_...). Optional for browsing, required for collection.
 SUPABASE_SERVICE_ROLE_KEY=
 FX_USD_RATES={}
 INGESTION_LANDING_DIR=.local/ingestion
@@ -41,7 +41,7 @@ APP_TRIGGER_TOKEN=
 SCRAPE_COOLDOWN_SECONDS=300
 ```
 
-Relative landing paths resolve against `goodjob/`; the default is `goodjob/.local/ingestion`. The currently disabled collector does not create raw archives. Preserve any existing archive for future recovery. A read key is enough for the dashboard. The optional write credential is server-only; it cannot activate collection or replay while the registry is empty.
+Relative landing paths resolve against `goodjob/`; the default is `goodjob/.local/ingestion`, about 22 MB per run. Preserve archives for replay and recovery. A read key is enough for the dashboard. The write credential is server-only and required for collection and replay.
 
 `FX_USD_RATES` is a JSON map of positive, finite **USD per one unit of currency**. Unknown rates leave annual USD null while retaining parsed original bounds and currency. No rates are invented or refreshed automatically.
 
@@ -49,7 +49,7 @@ For network-accessible use, set `APP_ENV=production` and a random `APP_TRIGGER_T
 
 ## Python ingestion
 
-Inspect the CLI without enabling any source:
+Collect and publish, or show usage:
 
 ```powershell
 cd C:\Devs\Jobless\goodjob
@@ -57,36 +57,36 @@ cd C:\Devs\Jobless\goodjob
 ..\.venv\Scripts\python.exe -m ingestion
 ```
 
-`--help` displays usage. The default command currently prints `Ingestion is not configured: no sources have been selected. Choose and implement an authorized source before collecting.` and exits 2 before reading settings, making ingestion HTTP requests, writing to the database, or creating a landing batch. A write key does not change that result.
+`--help` displays usage. The default command collects all boards and writes to Supabase. Without `SUPABASE_SERVICE_ROLE_KEY` it exits 2 before requesting or writing anything.
 
-The CLI retains a replay interface for the framework, but replay is also disabled before HTTP while the source registry is empty:
+Replay processes a saved batch again without contacting the boards. It also publishes to Supabase:
 
 ```powershell
 ..\.venv\Scripts\python.exe -m ingestion --replay .local/ingestion/<run-uuid>
 ```
 
-The replay command currently exits 2 with the same no-source message, even if the path exists. `--landing-dir PATH` remains a future archive destination override. The framework's configured-fixture paths cover exit 0 for completion, 1 for a failed collection/publication, 2 for invalid configuration/archive input, and 130 for interruption; these do not establish live source availability.
+Exit codes are 0 for completion, 1 for a failed collection/publication, 2 for invalid configuration/archive input, and 130 for interruption. `--landing-dir PATH` overrides the archive destination.
 
-The dashboard collection action and `POST /api/v1/scrape/trigger` currently report 503 `not_configured` because no sources have been selected, even when a write key is set. No runner or background collection is started. The dashboard polls `GET /api/v1/scrape/status` every five seconds; analytics data refreshes every 60 seconds and can display synthetic seed or existing records.
+With the write key set, the dashboard collection action and `POST /api/v1/scrape/trigger` accept a background task with 202 and enforce running/cooldown responses with 429. Without it they report 503 `not_configured`. The dashboard polls `GET /api/v1/scrape/status` every five seconds; analytics data refreshes every 60 seconds.
 
-If a source adapter is explicitly chosen and implemented later, the framework can accept a background task with 202 and enforce running/cooldown responses with 429. HTTP task state belongs to one app process. Future CLI and dashboard collection must not run concurrently without shared control; use one Uvicorn worker initially. No automatic schedule is installed.
+Task state belongs to one app process. CLI and dashboard collection must not run concurrently without shared control; use one Uvicorn worker. No automatic schedule is installed.
 
-There is currently no live collection task to cancel. The framework's shutdown behavior cancels an active configured task; an abrupt stop could leave an unfinished run after sources are introduced. Preserve raw archives for later recovery. The computer must stay awake for the local dashboard and any future local collection/schedule.
+Shutdown cancels an active collection; an abrupt stop can leave an unfinished run. Preserve raw archives for recovery. The computer must stay awake for the local dashboard and collection.
 
-### Framework mechanisms tested with isolated fixtures
+### Collection behavior
 
-- No live fetch is configured. Fixture adapters exercise explicit timeouts and at most three attempts for transient errors. Retry handling respects `Retry-After` up to 60 seconds; invalid or longer waits stop collection instead of retrying early.
+- Requests use explicit timeouts and at most three attempts for transient errors. Retry handling respects `Retry-After` up to 60 seconds; invalid or longer waits stop collection instead of retrying early.
 - Archive every received HTTP response, including retry errors, before parsing or normalization.
 - Each run directory contains `manifest.json`, `SOURCE-attempt-N.body` bytes, and `SOURCE-attempt-N.json` metadata: source, sanitized request URL, retrieval time, HTTP status/content type, raw filename, SHA-256, and byte count.
 - Replay verifies saved content and reuses the run ID without making source requests.
-- Source-neutral helpers validate canonical records, strip markup, classify roles/seniority, and extract canonical skill tags. They are not provider-specific response adapters. A future adapter must supply fields such as `external_id`, `title`, `company_name`, `job_url`, and timezone-aware ISO `posted_at`.
+- Board adapters map each provider's response to canonical records; shared helpers validate them, strip markup, classify roles/seniority, and extract skill tags. A posting with several locations shows its Philippine one.
 - Fingerprints hash source plus stable external job ID. Distinct vacancies sharing employer/title remain distinct; repeated observations upsert the same identity.
 - Salary parsing supports annual/monthly/weekly/daily/hourly ranges and `k` notation. Hourly annualization uses 2,080 hours and daily uses 260 days. Annual USD is the normalized posting midpoint.
 - Publish batches of at most 100 rows. `jobs_upserted` counts successful input rows, including updates, not net-new vacancies. A valid empty feed can succeed.
 - A fetch, run-history, or batch-publication failure keeps the run failed. Direct prototype publication is not atomic: earlier successful batches can already be visible when a later batch fails.
 - A missing listing in a bounded feed does not prove closure. No automatic closing policy is applied.
 
-The source-ID identity helper differs from the earlier title-based prototype. If ingestion is enabled later, review existing live rows before using that identity scheme on a populated project; reconciling older records requires an explicit data operation. The currently disabled framework performs no database cleanup.
+The source-ID identity helper differs from the earlier title-based prototype. Review existing non-seed rows from that prototype before the first real collection. The collector performs no database cleanup.
 
 ## Database setup
 
@@ -106,7 +106,7 @@ Salary KPIs and benchmark extrema describe annualized posting midpoints on the d
 | `GET /api/v1/metrics/summary` | Counts, salary statistics, remote share, companies, top skill, last completed scrape |
 | `GET /api/v1/metrics/trends` | Daily role volumes, skills, salary benchmarks, arrangement split |
 | `GET /api/v1/jobs` | Exact total and stable pagination by posted date/UUID |
-| `POST /api/v1/scrape/trigger` | Currently 503 `not_configured`: source registry empty, no ingestion started |
+| `POST /api/v1/scrape/trigger` | 202 accepted; 503 `not_configured` without the write key |
 | `GET /api/v1/scrape/status` | App-owned task state, run ID, counts, and safe message |
 
 Read filters are `days` (1–365), `role`, `skill`, `work_arrangement`, `search`, and `min_salary` (annual USD). Jobs adds `page` and `limit` (1–100). Empty values mean all matches; invalid parameters return 422. Private transport errors are excluded from public status responses.
@@ -126,8 +126,9 @@ HTMX routes are `/partials/dashboard`, `/partials/metrics`, `/partials/charts`, 
 | `app/database.py` | Supabase read HTTP access, authentication, timeouts, and error translation. |
 | `app/services/ingestion_service.py` | Local background task, running state, cooldown, and safe status messages. |
 | `ingestion/normalize.py` | Source-neutral canonical-record validation and salary, skill, role, date, and identity helpers. |
-| `ingestion/runner.py` | Empty source registry and guarded collection/replay; preservation, retries, and publication mechanisms tested with fixtures. |
-| `ingestion/__main__.py` | CLI help and no-source configuration result before ingestion work. |
+| `ingestion/sources.py` | Selected boards and their response adapters. |
+| `ingestion/runner.py` | Collection, preservation, retries, replay, and publication. |
+| `ingestion/__main__.py` | CLI entry point for collection and replay. |
 | `app/templates/` and `app/static/js/` | HTML composition and browser chart/status behavior. |
 | `supabase/migrations/` | Database structure, permissions, filters, and analytical calculations. |
 | `tests/` | Offline checks and separate explicit live checks. |
@@ -144,7 +145,7 @@ From `goodjob/`:
 docker compose up -d --build
 ```
 
-Compose runs one application with the source-disabled Python framework included, bound to `127.0.0.1:8000`. The named `ingestion_data` volume reserves `/srv/goodjob/.local`; the configured future landing directory is `/srv/goodjob/.local/ingestion`. A write key is optional for browsing and does not enable collection. The image runs as a non-root user.
+Compose runs one application, bound to `127.0.0.1:8000`. The named `ingestion_data` volume holds `/srv/goodjob/.local`, with raw archives in `/srv/goodjob/.local/ingestion`. A write key is optional for browsing and required for collection. The image runs as a non-root user.
 
 Stopping containers preserves any archive volume content; deleting volumes deletes it. Restarting does not preserve in-memory task state/cooldown. Docker is optional; direct Python startup runs the same dashboard and guarded framework. Local execution requires the PC awake.
 
