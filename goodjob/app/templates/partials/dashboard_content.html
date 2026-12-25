@@ -1,7 +1,27 @@
-<div class="flex flex-wrap justify-between gap-2 items-center mb-4 text-[11px] muted">
-  <div class="flex gap-2 items-center"><span class="h-1.5 w-1.5 rounded-full {{ 'bg-amber-400' if summary.seed_job_count else 'bg-emerald-400' }}"></span>{% if summary.seed_job_count %}Includes {{ summary.seed_job_count }} illustrative seed postings · not verified vacancies{% else %}Active public feed postings{% endif %}</div>
-  <div>Last scraped: <span class="text-slate-300" {% if summary.last_scrape_at %}title="{{ summary.last_scrape_at.isoformat() }}"{% endif %}>{{ summary.last_scrape_at|ago }}</span></div>
+{% if oob %}{% include 'partials/data_status.html' %}{% endif %}
+{% if summary.total_jobs %}
+<div class="flex flex-col gap-6">
+  {% include 'partials/kpi_cards.html' %}
+  {% include 'partials/charts_section.html' %}
+  <section id="jobs" aria-label="Job openings" class="flex flex-col gap-3">
+    <div>
+      <h2 class="text-headline-md">Job openings</h2>
+      {% set top = summary.top_hiring_companies[0] if summary.top_hiring_companies else none %}
+      {% if top and top.job_count / summary.total_jobs >= 0.25 %}<p class="text-on-surface-variant">{{ top.company_name }} accounts for {{ (100 * top.job_count / summary.total_jobs)|round|int }}% of the openings in this view.</p>{% endif %}
+    </div>
+    {% include 'partials/jobs_table.html' %}
+  </section>
 </div>
-{% include 'partials/kpi_cards.html' %}
-{% include 'partials/charts_section.html' %}
-{% include 'partials/jobs_table.html' %}
+{% else %}
+<section class="rounded-lg border border-outline-variant bg-surface-container-low p-10 flex flex-col items-center text-center gap-4">
+  <span class="flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant"><span class="icon" style="font-size:22px" aria-hidden="true">search_off</span></span>
+  <div class="flex flex-col gap-1.5 max-w-md">
+    <h2 class="text-headline-md">No openings in this view</h2>
+    <p class="text-on-surface-variant">Nothing was posted in the last {{ filters.days }} days that matches your filters. Try a longer time range or fewer filters.</p>
+  </div>
+  <div class="flex flex-wrap justify-center gap-3">
+    {% if filters.days < 90 %}<a href="{{ view_url(filters, 90) }}" class="rounded bg-primary-container px-4 py-2 text-label-lg text-on-primary hover:bg-primary transition-colors focus-ring">Show last 90 days</a>{% endif %}
+    <a href="/" class="btn px-4 py-2 text-label-lg">Clear filters</a>
+  </div>
+</section>
+{% endif %}

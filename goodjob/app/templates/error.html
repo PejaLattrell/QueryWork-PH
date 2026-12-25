@@ -1,3 +1,4 @@
-{% if not partial %}<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GoodJob · Connection unavailable</title><body style="background:#0b1120;color:#dce5f2;font-family:system-ui;padding:8vw">{% endif %}
-<section role="alert" style="padding:24px;border:1px solid #66552e;border-radius:12px;background:#1e1c1b"><h1 style="font-size:20px">Market data is temporarily unavailable</h1><p>{{ message }}</p><a href="/" style="color:#6ee7b7">Try again ↻</a></section>
-{% if not partial %}</body></html>{% endif %}
+{% extends 'base.html' %}
+{% block title %}QueryWork PH · Data unavailable{% endblock %}
+{% block status %}<span class="inline-flex items-center gap-1.5 rounded-sm bg-error-container px-2.5 py-1 text-label-md text-on-error-container"><span class="h-2 w-2 rounded-full bg-error" aria-hidden="true"></span>Database offline</span>{% endblock %}
+{% block content %}{% include 'partials/unavailable.html' %}{% endblock %}

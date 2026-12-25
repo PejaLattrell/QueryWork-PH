@@ -117,7 +117,7 @@ def test_dashboard_and_partials_escape_posting_content():
         html = client.get('/').text
         assert '&lt;script&gt;alert(1)&lt;/script&gt;' in html
         assert 'Sample' in html
-        assert 'Apply ↗' not in html
+        assert 'Apply for' not in html  # Sample rows must not offer an application link.
         assert html.count('<canvas') == 4
 
 
@@ -303,3 +303,38 @@ def test_selected_source_still_requires_a_write_credential(monkeypatch):
         assert 'write credential is required' in result.json()['message']
         assert client.app.state.ingestion._task is None
         assert calls == []
+
+
+def test_dashboard_without_matches_offers_a_wider_view(monkeypatch):
+    monkeypatch.setitem(SUMMARY, 'total_jobs', 0)
+    client, _ = setup_client()
+    with client:
+        html = client.get('/?role=Data+Engineer').text
+        assert 'No openings in this view' in html and '<canvas' not in html
+        assert '/?days=90&amp;role=Data+Engineer' in html
+        assert 'Show last 90 days' not in client.get('/?days=90').text
+
+
+def test_partial_refresh_updates_data_status_out_of_band():
+    client, _ = setup_client()
+    with client:
+        assert 'hx-swap-oob' not in client.get('/').text
+        assert client.get('/partials/dashboard').text.count('id="data-status" hx-swap-oob="true"') == 1
+
+
+def test_outage_page_keeps_layout_and_partial_stays_bare():
+    client, _ = setup_client(unavailable=True)
+    with client:
+        page = client.get('/')
+        assert page.status_code == 503 and 'Database offline' in page.text
+        partial = client.get('/partials/dashboard', headers={'HX-Request': 'true'})
+        assert partial.status_code == 503 and '<html' not in partial.text
+
+
+@pytest.mark.parametrize(('page', 'pages', 'expected'), [
+    (1, 1, [1]), (1, 7, [1, 2, None, 7]), (4, 7, [1, None, 3, 4, 5, None, 7]), (9, 3, [1, None, 3]),
+])
+def test_page_window(page, pages, expected):
+    from app.routers.ui import page_window
+
+    assert page_window(page, pages) == expected

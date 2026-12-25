@@ -30,7 +30,7 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
             finally:
                 await application.state.database.close()
 
-    application = FastAPI(title='GoodJob', version='1.0.0', lifespan=lifespan)
+    application = FastAPI(title='QueryWork PH', version='1.0.0', lifespan=lifespan)
     application.mount('/static', StaticFiles(directory=BASE_DIR / 'static'), name='static')
     application.include_router(api.router)
     application.include_router(ui.router)
@@ -39,7 +39,8 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
     async def database_error(request: Request, exc: DatabaseUnavailable):
         if request.url.path.startswith('/api/'):
             return JSONResponse({'detail': str(exc)}, status_code=503)
-        return ui.templates.TemplateResponse(request=request, name='error.html', context={'message': str(exc), 'partial': request.headers.get('hx-request') == 'true'}, status_code=503)
+        name = 'partials/unavailable.html' if request.headers.get('hx-request') == 'true' else 'error.html'
+        return ui.templates.TemplateResponse(request=request, name=name, context={'message': str(exc)}, status_code=503)
 
     @application.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):

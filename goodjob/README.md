@@ -129,7 +129,10 @@ HTMX routes are `/partials/dashboard`, `/partials/metrics`, `/partials/charts`, 
 | `ingestion/sources.py` | Selected boards and their response adapters. |
 | `ingestion/runner.py` | Collection, preservation, retries, replay, and publication. |
 | `ingestion/__main__.py` | CLI entry point for collection and replay. |
-| `app/templates/` and `app/static/js/` | HTML composition and browser chart/status behavior. |
+| `app/templates/` | Page layout, dashboard sections, and the empty and database-unavailable states. |
+| `app/static/js/theme.js` | Design tokens (colors, type, radii) for the Tailwind CDN build. |
+| `app/static/js/charts.js` | Chart rendering. Each role and arrangement keeps a fixed, color-blind-checked color. |
+| `app/static/js/dashboard.js` | Phone filter sheet, collection button state, and navigation highlight. |
 | `supabase/migrations/` | Database structure, permissions, filters, and analytical calculations. |
 | `tests/` | Offline checks and separate explicit live checks. |
 
@@ -163,4 +166,4 @@ node --test tests/charts.test.cjs
 
 Offline checks cover filters, escaping, ingestion configuration/auth/status/cooldown, preservation, normalization, retries, batches, and failures. Explicit live checks require separate operator intent and source permission. Report verification from the actual run rather than treating a historical test count as a guarantee.
 
-Browser libraries use pinned CDN imports, so their hosts must be reachable. The dashboard reports chart-loading failure. Before unattended collection, measure archive growth, define retention/backups, check Supabase Free usage, and investigate unfinished runs. See the [architecture](../docs/architecture.MD) for limits and future publication.
+Browser libraries use pinned CDN imports and fonts/icons come from Google Fonts, so their hosts must be reachable. The icon font downloads only the names listed in `base.html`; add new names there. Bump the `?v=` value in `base.html` when changing a script, because browsers cache static files for an hour. The dashboard reports chart-loading failure. Before unattended collection, measure archive growth, define retention/backups, check Supabase Free usage, and investigate unfinished runs. See the [architecture](../docs/architecture.MD) for limits and future publication.
